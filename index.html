@@ -122,6 +122,19 @@ button.cell:hover{filter:brightness(.95)}
 .msg{min-height:34px;margin-top:14px;font:400 23px Jua,sans-serif}
 .msg.ok{color:var(--ok)}.msg.no{color:var(--bad)}
 /* 규칙 탐정 */
+.steps{align-items:center;justify-content:center}.steps .arr{color:#ffffff99;font:400 22px Jua,sans-serif}
+.steps .chip{display:inline-flex;flex-direction:column;align-items:center;line-height:1.15;padding:6px 16px}
+.steps .chip small{font-size:13px;opacity:.8}
+.steps .chip.locked{opacity:.55;border-style:dashed}
+.lk{width:16px;height:16px;fill:currentColor;margin-bottom:2px}
+.lockmsg{min-height:1.5em;margin:0;font:400 18px/1.5 Jua,sans-serif;color:#ffe9a8;text-align:center}
+.tbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;background:#ffffff1a;border:2px dashed #f4b942;border-radius:16px;padding:8px 14px;color:#fff}
+.tbar b{color:#f4b942;font:400 20px Jua,sans-serif}.tbar .mini{margin:0;color:#1b2a3d;background:#fff}
+.lockmsg:empty{display:none}
+.intro h2[data-act]{cursor:default;user-select:none}
+.unlock{display:flex;flex-direction:column;align-items:center;gap:6px;margin:0 auto 18px;padding:14px 22px;max-width:420px;border-radius:18px;background:light-dark(#f2ecff,#2b2150);border:3px solid var(--acc);animation:pop .5s ease}
+.unlock b{font:400 26px Jua,sans-serif;color:var(--acc)}.unlock span{font:400 20px Jua,sans-serif}
+
 .mystar{font:400 20px Jua,sans-serif;color:var(--acc);margin-top:-6px}
 .minis{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}.minis .mini{margin-left:0}
 .thief{display:inline-block;position:relative;aspect-ratio:1;flex:none;line-height:0}
@@ -537,10 +550,19 @@ const DG={
   for(let v=start;v<=max;v+=step)cells.push(v);
   return{type:'color',...L,start,step,cells,next:cells[cells.length-1]}}
 };
-const det={filter:'mix',phase:'intro',round:[],thieves:[],idx:0,caught:[],mute:false,p:null};
+const LV=['repeat','line','grid','mix'],LVN={repeat:'반복 기차',line:'수의 줄',grid:'수 배열표',mix:'섞어서'};
+const PK='numberrule-detective-level';
+let prog=0;try{prog=Math.min(3,+(localStorage.getItem(PK)||0))}catch(err){}
+const saveProg=()=>{try{localStorage.setItem(PK,String(prog))}catch(err){}};
+let teacher=/teacher/.test(location.hash),tTap=0,tTime=0;
+addEventListener('hashchange',()=>{if(/teacher/.test(location.hash)){teacher=true;if(det.phase==='intro')renderDet()}});
+const isOpen=k=>teacher||LV.indexOf(k)<=prog;
+const LOCK='<svg class="lk" viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="9" width="12" height="9" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+const det={filter:LV[Math.min(prog,3)],phase:'intro',round:[],thieves:[],idx:0,caught:[],mute:false,p:null};
 const numKeys=p=>p.type==='repeat'?p.unit.map((_,i)=>'r'+i):p.type==='color'?[]:['start','step'];
 
 function startRound(){
+ det.counted=false;
  const kinds=det.filter==='mix'?['line','repeat','grid','line','grid']:Array(5).fill(det.filter);
  det.round=kinds;det.thieves=[...shuffle(THIEVES).slice(0,4),BOSS];det.idx=0;det.caught=[];det.phase='teaser';det.curtain=false;renderDet();
 }
@@ -595,14 +617,21 @@ function sceneHTML(){
 function renderDet(){
  const root=$('#det');
  if(det.phase==='intro'){
-  root.innerHTML=`<div class="scene night intro"><div class="moon"></div><div class="introw">${thiefSVG(THIEVES[0])}<div><h2>규칙 탐정</h2><p>규칙 마을에 도둑단이 나타났어요!<br>도둑들은 꼭 <b>규칙대로</b> 움직여서<br>숫자에 규칙이 남는대요.<br>도둑 4마리를 잡고, 마지막에 숨은<br><b>두목</b>까지 잡아 주세요!</p><p hidden> 그런데 이 도둑들은 꼭 <b>규칙대로</b> 걸어서, 발자국 숫자에 규칙이 남는대요! 규칙을 찾아 도둑 5마리를 잡아 주세요.</p></div></div>
-  <div class="chips">${TYPES.map(([v,l])=>`<button class="chip${det.filter===v?' on':''}" data-f="${v}">${l}</button>`).join('')}</div>
+  root.innerHTML=`<div class="scene night intro"><div class="moon"></div><div class="introw">${thiefSVG(THIEVES[0])}<div><h2 data-act="ttap">규칙 탐정</h2><p>규칙 마을에 도둑단이 나타났어요!<br>도둑들은 꼭 <b>규칙대로</b> 움직여서<br>숫자에 규칙이 남는대요.<br>도둑 4마리를 잡고, 마지막에 숨은<br><b>두목</b>까지 잡아 주세요!</p><p hidden> 그런데 이 도둑들은 꼭 <b>규칙대로</b> 걸어서, 발자국 숫자에 규칙이 남는대요! 규칙을 찾아 도둑 5마리를 잡아 주세요.</p></div></div>
+  <div class="chips steps">${LV.map((v,i)=>{const o=isOpen(v);return `<button class="chip${det.filter===v?' on':''}${o?'':' locked'}" data-f="${v}"${o?'':' aria-disabled="true"'}><small>${i<3?(i+1)+'단계':'마지막'}</small>${o?'':LOCK}${LVN[v]}</button>`}).join('<span class="arr">→</span>')}</div>
+  <p class="lockmsg">${det.lockmsg||(teacher?'':'반복 기차를 통과하면 수의 줄, 수의 줄을 통과하면 수 배열표가 열려요. 셋 다 통과하면 섞어서 도전!')}</p>
+  ${teacher?`<div class="tbar"><b>선생님 모드</b><span>모든 단계가 열려 있어요.</span><button class="mini" data-act="treset">학생 진도 처음부터</button><button class="mini" data-act="toff">선생님 모드 끄기</button></div>`:''}
   <button class="btn main big" data-act="start">사건 시작!</button></div>`;
+  det.lockmsg='';
   return;
  }
  if(det.phase==='done'){
   const stars=det.caught.filter(c=>c.star).length;
-  root.innerHTML=`<div class="cert"><h2>명탐정 인증서</h2><p class="rank">규칙 마을을 지킨 명탐정</p>
+  const li=LV.indexOf(det.filter);let unlock='';
+  if(!det.counted){det.counted=true;if(li===prog&&prog<3){prog++;saveProg();det.newly=LV[prog]}else det.newly=null}
+  if(det.newly)unlock=`<div class="unlock"><b>새 단계가 열렸어요!</b><span>${prog<3?prog+1+'단계':'마지막 단계'} ${LVN[det.newly]}</span><button class="btn main" data-act="golv" data-lv="${det.newly}">${LVN[det.newly]} 도전하기 ▶</button></div>`;
+  else if(det.filter==='mix')unlock=`<div class="unlock"><b>모든 단계를 통과했어요!</b><span>진짜 규칙 마을 명탐정!</span></div>`;
+  root.innerHTML=`<div class="cert"><h2>명탐정 인증서</h2><p class="rank">규칙 마을을 지킨 명탐정</p>${unlock}
   <div class="lineup">${det.caught.map(c=>`<div class="jail">${thiefSVG(c.t)}${CAGE}<small>${c.t.name}${c.star?' <i>★</i>':''}</small></div>`).join('')}</div>
   <p>도둑 5마리를 모두 잡았어요!<br>끝까지 해낸 당신은 진짜 명탐정이에요.</p>${stars?`<p class="mystar">혼자 힘으로 잡은 도둑 ★ ${stars}마리</p>`:''}
   <div class="actions" style="justify-content:center"><button class="btn main" data-act="start">새 사건 받기</button><button class="btn" data-act="intro">처음 화면</button></div></div>`;
@@ -750,14 +779,19 @@ const ACT={
  check(){det.phase==='mark'?checkMark():checkRule()},help,
  next(){if(det.idx<4){det.idx++;det.phase='teaser';det.curtain=false;renderDet()}else{det.phase='done';renderDet()}},
  open(){det.curtain=true;tone(SFX.ok);renderDet()},enter:loadCase,
+ ttap(){const n=Date.now();tTap=n-tTime<700?tTap+1:1;tTime=n;if(tTap>=5){tTap=0;teacher=!teacher;tone(SFX.ok);renderDet()}},
+ toff(){teacher=false;try{if(/teacher/.test(location.hash))history.replaceState(null,'',location.pathname)}catch(err){}if(!isOpen(det.filter))det.filter=LV[prog];renderDet()},
+ treset(){prog=0;saveProg();det.filter='repeat';det.lockmsg='학생 진도를 처음(반복 기차)으로 돌렸어요.';renderDet()},
+ golv(){},
  mute(){det.mute=!det.mute;if(det.phase==='escape'){const b=document.querySelector('[data-act=mute]');if(b)b.textContent=det.mute?'소리 켜기':'소리 끄기';return}renderDet()},
  hit:hitThief
 };
 $('#det').addEventListener('click',e=>{
  const t=e.target.closest('[data-act],[data-f],[data-k],[data-c],[data-d],[data-o],[data-v]');if(!t||t.disabled)return;
  const s=t.dataset;
+ if(s.act==='golv'){det.filter=t.dataset.lv;startRound();return}
  if(s.act){ACT[s.act]();return}
- if(s.f){det.filter=s.f;renderDet();return}
+ if(s.f){if(!isOpen(s.f)){const i=LV.indexOf(s.f);det.lockmsg=`${jo(LVN[LV[i-1]],'을','를')} 통과하면 열려요!`;tone(SFX.no);renderDet();return}det.filter=s.f;renderDet();return}
  if(s.k){if(det.phase==='rule'){det.active=s.k;det.fresh=true;renderDet()}return}
  if(s.c){if(det.phase==='rule'){det.ans[s.c]=s.v;det.badK.delete(s.c);tone(SFX.tap);if(s.c==='dir'&&det.ans.start)nextNum('dir');renderDet();autoCheck()}return}
  if(s.d){typeD(s.d);return}
